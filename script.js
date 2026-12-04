@@ -1,53 +1,49 @@
-document.getElementById('year').textContent = new Date().getFullYear();
+document.documentElement.classList.add('js');
+const $$ = (s) => [...document.querySelectorAll(s)];
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}), { threshold: 0.1 });
+$$('.reveal').forEach((el) => io.observe(el));
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const reveals = document.querySelectorAll('.reveal');
-const revealObserver = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('visible');
-      revealObserver.unobserve(entry.target);
-    }
+const press = (group, active) => group.forEach((b) => b.setAttribute('aria-pressed', b === active));
+const abilities = $$('.ability');
+const pick = (b) => {
+  press(abilities, b);
+  document.querySelector('.readout b').textContent = b.dataset.title;
+  document.querySelector('.readout span').textContent = b.dataset.text;
+};
+abilities.forEach((b) => b.addEventListener('click', () => pick(b)));
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || scrollY > innerHeight) return;
+  const b = abilities.find((a) => a.querySelector('kbd').textContent === e.key.toUpperCase());
+  if (b) pick(b);
+});
+
+const filters = $$('.filters button');
+filters.forEach((f) => f.addEventListener('click', () => {
+  press(filters, f);
+  $$('.op').forEach((op) => {
+    op.hidden = f.dataset.f !== 'all' && op.dataset.cat !== f.dataset.f;
+    op.classList.add('in');
   });
-}, { threshold: 0.12 });
-reveals.forEach((item) => revealObserver.observe(item));
+}));
 
-const meter = document.querySelector('.scroll-meter i');
-const sections = [...document.querySelectorAll('main section[id]')];
-const links = [...document.querySelectorAll('.nav-links a')];
-let scrollTicking = false;
+const burger = document.querySelector('.burger');
+const menu = document.getElementById('menu');
+const setMenu = (open) => { menu.classList.toggle('open', open); burger.setAttribute('aria-expanded', open); };
+burger.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+menu.addEventListener('click', (e) => { if (e.target.tagName === 'A') setMenu(false); });
 
-function syncScroll() {
+const meter = document.querySelector('.meter');
+const onScroll = () => {
   const total = document.documentElement.scrollHeight - innerHeight;
-  meter.style.transform = 'scaleX(' + (total > 0 ? scrollY / total : 0) + ')';
-  let current = '';
-  sections.forEach((section) => {
-    if (scrollY >= section.offsetTop - 180) current = section.id;
-  });
-  links.forEach((link) => link.classList.toggle('active', link.hash === '#' + current));
-}
+  meter.style.transform = `scaleX(${total > 0 ? scrollY / total : 0})`;
+};
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
-addEventListener('scroll', () => {
-  if (!scrollTicking) {
-    requestAnimationFrame(() => {
-      syncScroll();
-      scrollTicking = false;
-    });
-    scrollTicking = true;
-  }
-}, { passive: true });
-syncScroll();
-
-if (!reducedMotion && matchMedia('(pointer: fine)').matches) {
-  document.querySelectorAll('[data-tilt]').forEach((card) => {
-    card.addEventListener('pointermove', (event) => {
-      const rect = card.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-      card.style.transform = 'perspective(1100px) rotateX(' + (-y * 6) + 'deg) rotateY(' + (x * 8) + 'deg) translateY(-3px)';
-    });
-    card.addEventListener('pointerleave', () => {
-      card.style.transform = 'perspective(1100px) rotateX(0) rotateY(0) translateY(0)';
-    });
-  });
-}
+const copy = document.querySelector('.copy');
+copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(copy.dataset.mail); copy.textContent = 'Copied'; }
+  catch { copy.textContent = copy.dataset.mail; }
+});
